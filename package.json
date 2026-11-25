@@ -6,5 +6,11 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "vitest": "^5.1.1"
-  }
+  },
+  "scripts": {
+    "dev": "concurrently \"npm run dev --prefix client\" \"npm run dev --prefix server\"",
+    "demo": "concurrently \"npm run demo --prefix client\" \"npm run demo --prefix server\"",
+    "build": "vite build",
+    "preview": "vite preview"
+}
 }
