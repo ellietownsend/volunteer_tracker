@@ -5,7 +5,9 @@ import "../../styles/VolunteerTable.css";
 import { addVolunteer } from "../../services/volunteerList";
 
 
+
 export function AddVolunteer({onClose}){
+  const demoMode: boolean = import.meta.env.VITE_DEMO_MODE.toLowerCase() === 'true';
   const [showSuccess, setShowSuccess] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
 
@@ -20,6 +22,17 @@ export function AddVolunteer({onClose}){
           role: newVolunteer.getAll('role'),
           subject: newVolunteer.getAll('subject'),
         };
+
+        if (demoMode) {
+            onAddVolunteer?.({
+              ...volunteer,
+              id: crypto.randomUUID(),
+            });
+
+            setSuccessMessage("Volunteer added (Demo)");
+            onClose();
+            return null;
+          }
 
         /* send volunteer information to supabase */
         const {success, error} = await addVolunteer(volunteer); 

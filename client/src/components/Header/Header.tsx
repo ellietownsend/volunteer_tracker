@@ -6,9 +6,11 @@ import "./Header.css";
 
 function Header() {
   const {session} = useAuth();
+  const demoMode: boolean = import.meta.env.VITE_DEMO_MODE.toLowerCase() === 'true';
+
   return (
     <>
-    <DemoNotice />
+    {demoMode ? <DemoNotice /> : <></>}
      <header className="header">
       {/* Logged-in user */}
       <div className="logged-in-user">
