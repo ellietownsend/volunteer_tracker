@@ -11,7 +11,7 @@ flowchart TB
     end
 
     subgraph Local["Local Modules and Configuration"]
-        Utils["shared/utils/lib.js<br/>organizationName<br/>organizationMission"]
+        Utils["shared/utils/lib.ts<br/>organizationName<br/>organizationMission"]
         Schema["schema.js<br/>emailSchema"]
         Env["Environment Variables<br/>AI_KEY, AI_MODEL"]
     end

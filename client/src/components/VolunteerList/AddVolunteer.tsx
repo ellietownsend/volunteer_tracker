@@ -1,144 +1,156 @@
-import { useState, useActionState } from "react";
-import { classes, roles, isEqual, personalInformation, normalizePersonalInformation } from "../../../../shared/utils/lib";
+
+import { useActionState, useState } from "react";
+import {
+  classes,
+  roles,
+  personalInformation,
+  normalizePersonalInformation,
+} from "../../../../shared/utils/lib";
 import ShowSuccess from "./ShowSuccess";
 import "../../styles/VolunteerTable.css";
 import { addVolunteer } from "../../services/volunteerList";
+import { addDemoVolunteer } from "../../services/demo";
 
+interface AddVolunteerProps {
+  onClose: () => void;
+  onAddVolunteer?: (volunteer: any) => void;
+}
 
+export function AddVolunteer({
+  onClose,
+  onAddVolunteer,
+}: AddVolunteerProps) {
 
-export function AddVolunteer({onClose}){
-  const demoMode: boolean = import.meta.env.VITE_DEMO_MODE.toLowerCase() === 'true';
-  const [showSuccess, setShowSuccess] = useState(false);
+  const demoMode =
+    import.meta.env.VITE_DEMO_MODE?.toLowerCase() === "true";
+
   const [successMessage, setSuccessMessage] = useState("");
 
-  /* Form submission logic */
   const [error, submitAction, isPending] = useActionState(
-      async (prevSubmission, newVolunteer) => {
-        const volunteer = {
-          email: newVolunteer.get('email'),
-          first_name: newVolunteer.get('first_name'), 
-          last_name: newVolunteer.get('last_name'),
-          birthdate: newVolunteer.get('birthdate'),
-          role: newVolunteer.getAll('role'),
-          subject: newVolunteer.getAll('subject'),
-        };
+    async (_prevError: string | null, newVolunteer: FormData) => {
 
-        if (demoMode) {
-            onAddVolunteer?.({
-              ...volunteer,
-              id: crypto.randomUUID(),
-            });
+      const volunteer = {
+        email: String(newVolunteer.get("email")),
+        first_name: String(newVolunteer.get("first_name")),
+        last_name: String(newVolunteer.get("last_name")),
+        birthdate: String(newVolunteer.get("birthdate")),
+        role: newVolunteer.getAll("role").map(String),
+        subject: newVolunteer.getAll("subject").map(String),
+      };
 
-            setSuccessMessage("Volunteer added (Demo)");
-            onClose();
-            return null;
-          }
-
-        /* send volunteer information to supabase */
-        const {success, error} = await addVolunteer(volunteer); 
-          if(!success){
-            return error;
-          }
-          onClose();
-          setSuccessMessage("Volunteer add");
+      // DEMO MODE: Update React state only
+      if (demoMode) {
+        onAddVolunteer?.({
+          ...volunteer,
+          id: crypto.randomUUID(),
+        });
+        
+        setSuccessMessage("Volunteer added (Demo)");
         return null;
-        }
-    ,[])
+      }
 
+      // NORMAL MODE: Save to Supabase
+      const { success, error } = await addVolunteer(volunteer);
 
-    return(
-     <div className="modal-overlay">
-        <div className="modal">
-          <div className="modal-header">
-            <div>
-                <h1>Sign up a new volunteer</h1>
-                <p>
-                    Fill out the information below to add a new volunteer to the system.
-                </p>
-            </div>
+      if (!success) {
+        return error;
+      }
 
-            <button
-                type="button"
-                className="modal-close"
-                onClick={onClose}
-            >
-                X
-            </button>
+      setSuccessMessage("Volunteer added successfully");
+      return null;
+    },
+    null
+  );
 
-    </div>
+  return (
+    <div className="modal-overlay">
+      <div className="modal">
 
-    <form action={submitAction}>
-
-      <h2 className="section-title">Personal Information</h2>
-
-      <div className="form-grid">
-         {personalInformation.map((item) => (
-            <div className="field" key = {item}>
-              <label htmlFor = {item}> {normalizePersonalInformation(item)} </label>
-                  <input
-                      type="text"
-                      required
-                      name={item}
-                      id={item}
-                  />
+        <div className="modal-header">
+          <div>
+            <h1>Sign up a new volunteer</h1>
+            <p>
+              Fill out the information below to add a new volunteer.
+            </p>
           </div>
-          ))}
-      </div>
 
-      <h2 className="section-title subjects">
-        Subjects
-      </h2>
-
-      <div className="subject-group">
-         {classes.map((className) => (
-            <label key={className} className="choice-card">
-                <input
-                type="checkbox"
-                name="subject"
-                value = {className}
-                />
-                <span>{className}</span>
-            </label>
-            ))}
-      </div>
-
-      <h2 className="section-title roles">
-        Roles:
-      </h2>
-
-      <div className="role-group">
-        {roles.map((role) => (
-            <label key={role} className="choice-card">
-                <input 
-                type="checkbox" 
-                name="role" 
-                value = {role}
-                />
-            <span>{role}</span>
-            </label>
-            ))}
+          <button type="button" className="modal-close" onClick={onClose}>
+            X
+          </button>
         </div>
 
-      <div className="modal-actions">
-      <button
-          type="submit"
-          className="submit-btn"
-      >
-          Add Volunteer
-      </button>
-   </div>
+        <form action={submitAction}>
 
-  {error && <p>{error}</p>}
+          <h2 className="section-title">Personal Information</h2>
 
-  {successMessage && (
-      <ShowSuccess
-          whatSucceeded="Volunteer added"
-          onClose={onClose}
-      />
-  )}
-  </form>
+          <div className="form-grid">
+            {personalInformation.map((item) => (
+              <div className="field" key={item}>
+                <label htmlFor={item}>
+                  {normalizePersonalInformation(item)}
+                </label>
 
-  </div>
-</div>
-);
+                <input
+                  type="text"
+                  required
+                  name={item}
+                  id={item}
+                />
+              </div>
+            ))}
+          </div>
+
+          <h2 className="section-title subjects">Subjects</h2>
+
+          <div className="subject-group">
+            {classes.map((className) => (
+              <label key={className} className="choice-card">
+                <input
+                  type="checkbox"
+                  name="subject"
+                  value={className}
+                />
+                <span>{className}</span>
+              </label>
+            ))}
+          </div>
+
+          <h2 className="section-title roles">Roles:</h2>
+
+          <div className="role-group">
+            {roles.map((role) => (
+              <label key={role} className="choice-card">
+                <input
+                  type="checkbox"
+                  name="role"
+                  value={role}
+                />
+                <span>{role}</span>
+              </label>
+            ))}
+          </div>
+
+          <div className="modal-actions">
+            <button
+              type="submit"
+              className="submit-btn"
+              disabled={isPending}
+            >
+              {isPending ? "Adding..." : "Add Volunteer"}
+            </button>
+          </div>
+
+          {error && <p>{error}</p>}
+
+          {successMessage && (
+            <ShowSuccess
+              whatSucceeded={successMessage}
+              onClose={onClose}
+            />
+          )}
+
+        </form>
+      </div>
+    </div>
+  );
 }
