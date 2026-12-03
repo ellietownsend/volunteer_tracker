@@ -1,6 +1,6 @@
 import {useState, useEffect, useActionState} from "react";
 import { retrieveVolunteers, addVolunteer, retrieveVolunteer } from "../../../services/volunteerList";
-import { AddVolunteer } from ".././AddVolunteer";
+import { AddVolunteer } from "./AddVolunteer.demo";
 import EditVolunteerInfo from ".././EditVolunteerInfo";
 import { dummyVolunteers } from "../../../services/demo";
 import { VolunteerInformation } from "../../../../../shared/utils/lib";
@@ -9,18 +9,10 @@ import { VolunteerInformation } from "../../../../../shared/utils/lib";
 
 function VolunteerList(){
 
-    const [volunteers, setVolunteers] = useState<VolunteerInformation[]>([]);
+    const [volunteers, setVolunteers] = useState<VolunteerInformation[]>(dummyVolunteers);
     const [showNewVolunteerForm, setShowNewVolunteerForm] = useState(false);
     const [showEditVolunteerFrom, setShowEditVolunteerFrom] = useState(false);
 
-
-    useEffect(() => {
-      async function callRetrieveVolunteers() {
-          setVolunteers(dummyVolunteers);
-          return;
-      }
-      callRetrieveVolunteers();
-    }, []);
    
     /* Search Form */
     const [search, setSearch] = useState("");
@@ -33,14 +25,10 @@ function VolunteerList(){
 
     /*search method */
     function handleSearchMethod(e: React.ChangeEvent<HTMLSelectElement>){
-        console.log(e.target.value);
         setSearchMethod(e.target.value);
     }
-
-    const addVolunteer = (volunteer: VolunteerInformation) => {
-    setVolunteers(prev => [...prev, volunteer]);
-    };
     
+    /*filter volunteers */
     function filterVolunteers(){
       const normalizedSearch = search?.toLowerCase();
       const filteredVolunteers = volunteers.filter((volunteer)=>{
@@ -64,8 +52,17 @@ function VolunteerList(){
       return filteredVolunteers;
     }
 
-    const filteredVolunteers = filterVolunteers();
-      /* Functions to display data properly on cards */
+      /* Cards for each volunteer are composed of
+
+      1. Initals of the volunteer
+
+      2. Name of Volunteer
+
+      3. Role
+
+      4. Subject(s)
+      
+      */
 
       function getInitials(volunteer: VolunteerInformation) {
         const first = volunteer.firstName;
@@ -100,8 +97,8 @@ return (
         </h2>
 
         <p className="dashboard-subtitle">
-          {`Showing ${filteredVolunteers.length} volunteer${
-            filteredVolunteers.length !== 1 ? "s" : ""
+          {`Showing ${filterVolunteers().length} volunteer${
+            filterVolunteers().length !== 1 ? "s" : ""
           } of ${volunteers.length}`}
         </p>
       </div>
@@ -138,8 +135,8 @@ return (
     </div>
 
     <div className="volunteer-grid">
-      {filteredVolunteers.length > 0 ? (
-        filteredVolunteers.map((volunteer) => (
+      {filterVolunteers().length > 0 ? (
+        filterVolunteers().map((volunteer) => (
           <div
             className="volunteer-card"
             key={volunteer.email}
