@@ -1,4 +1,3 @@
-
 import { useActionState, useState } from "react";
 import {
   classes,
@@ -8,6 +7,7 @@ import {
 } from "../../../../../shared/utils/lib";
 import ShowSuccess from ".././ShowSuccess";
 import { VolunteerInformation } from "../../../../../shared/utils/lib";
+import "../../../styles/VolunteerTable.css";
 
 
 interface AddVolunteerProps {
@@ -22,14 +22,13 @@ export function AddVolunteer({
   onClose
 }: AddVolunteerProps) {
   const [successMessage, setSuccessMessage] = useState("");
-
   const [error, submitAction, isPending] = useActionState(
     (_prevError: string | null, newVolunteer: FormData): string | null => {
       const volunteer = {
         email: String(newVolunteer.get("email")),
-        firstName: String(newVolunteer.get("first_name")),
-        lastName: String(newVolunteer.get("last_name")),
-        dateOfBirth: String(newVolunteer.get("birthdate")),
+        firstName: String(newVolunteer.get("firstName")),
+        lastName: String(newVolunteer.get("lastName")),
+        birthdate: String(newVolunteer.get("birthdate")),
         roles: newVolunteer.getAll("role").map(String),
         subjects: newVolunteer.getAll("subject").map(String),
         createdAt: String(newVolunteer.get("birthdate")),
@@ -41,9 +40,7 @@ export function AddVolunteer({
         return null;
 
       } catch (err) {
-        console.error("Error adding volunteer:", err);
         return "Failed to add volunteer.";
-
       }
     },
     null
