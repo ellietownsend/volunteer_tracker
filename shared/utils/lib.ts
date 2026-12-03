@@ -6,7 +6,7 @@ export interface VolunteerInformation {
   email: string;
   firstName: string;
   lastName: string;
-  dateOfBirth: string;
+  birthdate: string;
   subjects: string[];
   roles: string[];
   createdAt: string;
@@ -31,7 +31,7 @@ export const personalInformation = [
         "email",
         "firstName",
         "lastName",
-        "dateOfBirth",
+        "birthdate",
 ];
 
 const milestones = [
