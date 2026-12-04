@@ -1,4 +1,4 @@
-import VolunteerList from "../components/VolunteerList/VolunteerList.jsx";
+//import VolunteerList from "../components/VolunteerList/Demo/VolunteerList.demo.tsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import ShowInactiveVolunteers from "../components/ShowInactiveVolunteers/ShowInactiveVolunteers.tsx";
 import "../styles/Dashboard.css";
