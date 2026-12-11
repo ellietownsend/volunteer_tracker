@@ -1,9 +1,5 @@
 import { VolunteerInformation } from "../../../shared/utils/lib";
 
-/* Functions used in Demo Mode */
-
-
-
 /* Data */ 
 export const dummyVolunteers: VolunteerInformation[] = [
   {

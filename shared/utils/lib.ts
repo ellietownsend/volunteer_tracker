@@ -86,7 +86,7 @@ At Girls Who Math, we believe that talent exists everywhere—and opportunity sh
 `
 
 
-export function normalizePersonalInformation(personalInfo){
+export function normalizePersonalInformation(personalInfo: string): string {
     const formatted = personalInfo.replaceAll("_", " ");
     return formatted[0].toUpperCase() + formatted.slice(1);
 }
@@ -100,12 +100,61 @@ export const roles = [
     ];
 
 
-export function isEqual(comp1, comp2){
+export function isEqual(comp1: unknown, comp2: unknown): boolean {
     if(Array.isArray(comp1) && Array.isArray(comp2)){
-        /* array comparion */
           return JSON.stringify(comp1) === JSON.stringify(comp2);
     }
-    if(comp1){}
-  
+
     return comp1 === comp2;
+}
+
+export interface ActionState {
+  error: string | null;
+  successMessage: string | null;
+}
+
+export function parseVolunteerForm(formData: FormData, createdAt: string): VolunteerInformation {
+  return {
+    email: String(formData.get("email") ?? "").trim().toLowerCase(),
+    firstName: String(formData.get("firstName") ?? "").trim(),
+    lastName: String(formData.get("lastName") ?? "").trim(),
+    birthdate: String(formData.get("birthdate") ?? "").trim(),
+    roles: formData.getAll("role").map(String),
+    subjects: formData.getAll("subject").map(String),
+    createdAt,
+  };
+}
+
+export function validateVolunteerInformation(
+  volunteer: VolunteerInformation,
+  volunteers: VolunteerInformation[],
+  originalEmail?: string,
+): string | null {
+  if (!volunteer.email || !volunteer.firstName || !volunteer.lastName || !volunteer.birthdate) {
+    return "Email, first name, last name, and birthdate are required.";
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(volunteer.email)) {
+    return "Enter a valid email address.";
+  }
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(volunteer.birthdate)) {
+    return "Enter a valid birthdate.";
+  }
+
+  const parsedBirthdate = new Date(`${volunteer.birthdate}T00:00:00`);
+  if (Number.isNaN(parsedBirthdate.getTime()) || parsedBirthdate.toISOString().slice(0, 10) !== volunteer.birthdate) {
+    return "Enter a valid birthdate.";
+  }
+
+  const duplicate = volunteers.some(existing =>
+    existing.email.toLowerCase() === volunteer.email &&
+    existing.email.toLowerCase() !== originalEmail?.toLowerCase()
+  );
+
+  if (duplicate) {
+    return "A volunteer with that email already exists.";
+  }
+
+  return null;
 }

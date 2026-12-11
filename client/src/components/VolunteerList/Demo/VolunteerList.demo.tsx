@@ -1,19 +1,16 @@
 import {useState, useEffect, useActionState} from "react";
 import { retrieveVolunteers, addVolunteer, retrieveVolunteer } from "../../../services/volunteerList";
 import { AddVolunteer } from "./AddVolunteer.demo";
-import EditVolunteerInfo from ".././EditVolunteerInfo";
+import { EditVolunteerInfo } from "./EditVolunteerInfo.demo";
 import { dummyVolunteers } from "../../../services/demo";
 import { VolunteerInformation } from "../../../../../shared/utils/lib";
 
 
-
 function VolunteerList(){
-
     const [volunteers, setVolunteers] = useState<VolunteerInformation[]>(dummyVolunteers);
     const [showNewVolunteerForm, setShowNewVolunteerForm] = useState(false);
     const [showEditVolunteerFrom, setShowEditVolunteerFrom] = useState(false);
 
-   
     /* Search Form */
     const [search, setSearch] = useState("");
     const [searchMethod, setSearchMethod] = useState("Role");
@@ -70,7 +67,7 @@ function VolunteerList(){
       }
   
 
-      function formatData(data = []) {
+      function formatData(data: string[] = []): string {
         if (!Array.isArray(data) || data.length === 0) {
           return "";
         }
@@ -81,7 +78,7 @@ function VolunteerList(){
       }
 
       /* Functions to Edit Volunteer */
-      const [volunteerInfo, setVolunteerInfo] = useState({})
+      const [volunteerInfo, setVolunteerInfo] = useState<VolunteerInformation | null>(null);
 
       function handleRetrieveVolunteer(volunteer: VolunteerInformation) {
         setVolunteerInfo(volunteer);
@@ -198,15 +195,21 @@ return (
 
     {showNewVolunteerForm && (
       <AddVolunteer
-        editCurrentVolunteers = {setVolunteers}
+        currentVolunteers={volunteers}
+        editCurrentVolunteers={setVolunteers}
         onClose={() => setShowNewVolunteerForm(false)}
       />
     )}
 
-    {showEditVolunteerFrom && (
+    {showEditVolunteerFrom && volunteerInfo && (
       <EditVolunteerInfo
-        currVolunteerInfo={volunteerInfo}
-        closeModal={() => setShowEditVolunteerFrom(false)}
+        updatedVolunteer={volunteerInfo}
+        currentVolunteers={volunteers}
+        editCurrentVolunteers={setVolunteers}
+        onClose={() => {
+          setShowEditVolunteerFrom(false);
+          setVolunteerInfo(null);
+        }}
       />
     )}
   </div>

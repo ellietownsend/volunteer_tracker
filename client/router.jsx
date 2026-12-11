@@ -1,6 +1,6 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
 
-import Dashboard from "./src/routes/Dashboard";
+import Dashboard from "./src/routes/Demo/Dashboard.demo";
 import SignInForm from "./src/components/SignInForm/SignInForm";
 import RootRedirect from "./src/routes/Rootdirectory";
 const routes = [

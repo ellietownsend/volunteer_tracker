@@ -9,7 +9,6 @@ import {
 import ShowSuccess from "./ShowSuccess";
 import "../../styles/VolunteerTable.css";
 import { addVolunteer } from "../../services/volunteerList";
-import { addDemoVolunteer } from "../../services/demo";
 
 interface AddVolunteerProps {
   onClose: () => void;
