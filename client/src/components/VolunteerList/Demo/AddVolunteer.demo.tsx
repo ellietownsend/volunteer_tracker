@@ -1,16 +1,15 @@
-import { useActionState, useState } from "react";
-import {
-  classes,
-  roles,
-  personalInformation,
-  normalizePersonalInformation,
-} from "../../../../../shared/utils/lib";
-import ShowSuccess from ".././ShowSuccess";
-import { VolunteerInformation } from "../../../../../shared/utils/lib";
-import "../../../styles/VolunteerTable.css";
+import { useActionState } from "react";
+import VolunteerForm from "./VolunteerForm.demo";
 
+import {
+  parseVolunteerForm,
+  validateVolunteerInformation,
+  type ActionState,
+  type VolunteerInformation,
+} from "../../../../../shared/utils/lib";
 
 interface AddVolunteerProps {
+  currentVolunteers: VolunteerInformation[];
   editCurrentVolunteers: React.Dispatch<
     React.SetStateAction<VolunteerInformation[]>
   >;
@@ -18,124 +17,40 @@ interface AddVolunteerProps {
 }
 
 export function AddVolunteer({
+  currentVolunteers,
   editCurrentVolunteers,
-  onClose
+  onClose,
 }: AddVolunteerProps) {
-  const [successMessage, setSuccessMessage] = useState("");
-  const [error, submitAction, isPending] = useActionState(
-    (_prevError: string | null, newVolunteer: FormData): string | null => {
-      const volunteer = {
-        email: String(newVolunteer.get("email")),
-        firstName: String(newVolunteer.get("firstName")),
-        lastName: String(newVolunteer.get("lastName")),
-        birthdate: String(newVolunteer.get("birthdate")),
-        roles: newVolunteer.getAll("role").map(String),
-        subjects: newVolunteer.getAll("subject").map(String),
-        createdAt: String(newVolunteer.get("birthdate")),
-      };
 
-      try {
-        editCurrentVolunteers(prev => [...prev, volunteer])
-        setSuccessMessage("Volunteer added (Demo)");
-        return null;
+  const [state, submitAction, isPending] = useActionState(
+    (_previousState: ActionState, formData: FormData): ActionState => {
+      const volunteer = parseVolunteerForm(formData, new Date().toISOString());
+      const validationError = validateVolunteerInformation(volunteer, currentVolunteers);
 
-      } catch (err) {
-        return "Failed to add volunteer.";
+      if (validationError) {
+        return { error: validationError, successMessage: null };
       }
+
+      editCurrentVolunteers(previous => [...previous, volunteer]);
+
+      return {
+        error: null,
+        successMessage: "Volunteer added successfully!",
+      };
     },
-    null
-   );
+    { error: null, successMessage: null }
+  );
 
   return (
-    <div className="modal-overlay">
-      <div className="modal">
-        <div className="modal-header">
-          <div>
-            <h1>Sign up a new volunteer</h1>
-            <p>
-              Fill out the information below to add a new volunteer.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            className="modal-close"
-            onClick={onClose}
-          >
-            X
-          </button>
-        </div>
-
-        <form action={submitAction}>
-          <h2 className="section-title">Personal Information</h2>
-
-          <div className="form-grid">
-            {personalInformation.map((item) => (
-              <div className="field" key={item}>
-                <label htmlFor={item}>
-                  {normalizePersonalInformation(item)}
-                </label>
-
-                <input
-                  type="text"
-                  required
-                  name={item}
-                  id={item}
-                />
-              </div>
-            ))}
-          </div>
-
-          <h2 className="section-title subjects">Subjects</h2>
-
-          <div className="subject-group">
-            {classes.map((className) => (
-              <label key={className} className="choice-card">
-                <input
-                  type="checkbox"
-                  name="subject"
-                  value={className}
-                />
-                <span>{className}</span>
-              </label>
-            ))}
-          </div>
-
-          <h2 className="section-title roles">Roles:</h2>
-
-          <div className="role-group">
-            {roles.map((role) => (
-              <label key={role} className="choice-card">
-                <input
-                  type="checkbox"
-                  name="role"
-                  value={role}
-                />
-                <span>{role}</span>
-              </label>
-            ))}
-          </div>
-
-          <div className="modal-actions">
-            <button
-              type="submit"
-              className="submit-btn"
-              disabled={isPending}
-            >
-              {isPending ? "Adding..." : "Add Volunteer"}
-            </button>
-          </div>
-
-          {error && <p>{error}</p>}
-
-          {successMessage && (
-            <ShowSuccess
-              whatSucceeded={successMessage}
-              onClose={onClose}
-            />
-          )}
-        </form>
-      </div>
-    </div>
+    <VolunteerForm
+      title="Sign up a new volunteer"
+      description="Fill out the information below to add a new volunteer."
+      buttonText="Add Volunteer"
+      onClose={onClose}
+      submitAction={submitAction}
+      isPending={isPending}
+      error={state.error}
+      successMessage={state.successMessage}
+    />
   );
 }
