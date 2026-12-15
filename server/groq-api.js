@@ -6,6 +6,7 @@ import {
   organizationMission,
   organizationName,
 } from "../shared/utils/lib.js";
+import { requireAuth } from "./auth-middleware.js";
 
 dotenv.config();
 

@@ -10,6 +10,4 @@ if (!supabaseURL || !supabaseKey) {
   throw new Error("Missing Supabase env vars for server");
 }
 
-const supabase = createClient(supabaseURL, supabaseKey);
-
-export default supabase;
+export default createClient(supabaseURL, supabaseKey);
