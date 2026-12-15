@@ -2,9 +2,11 @@ import supabase from "./supabase-client.js";
 
 export async function requireAuth(req, res, next) {
   const header = req.headers.authorization;
+
   if (!header?.startsWith("Bearer ")) {
     return res.status(401).json({ error: "Missing or malformed Authorization header" });
   }
+
   const token = header.slice("Bearer ".length);
 
   try {
@@ -15,9 +17,9 @@ export async function requireAuth(req, res, next) {
     }
 
     req.user = data.user;
-    next();
-  } catch (err) {
-    console.error("Auth check failed:", err);
+    return next();
+  } catch (error) {
+    console.error("Auth check failed:", error);
     return res.status(500).json({ error: "Could not verify session" });
   }
 }
