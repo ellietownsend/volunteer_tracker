@@ -5,7 +5,7 @@ import { emailSchema } from "./schema.js";
 import {
   organizationMission,
   organizationName,
-} from "../shared/utils/lib.js";
+} from "../shared/utils/lib.ts";
 import { requireAuth } from "./auth-middleware.js";
 
 dotenv.config();

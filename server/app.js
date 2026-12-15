@@ -12,6 +12,7 @@ export function createApp() {
   }));
   app.use(express.json());
   app.use("/api", groqRoutes);
+  app.use("/api", googleRoutes);
   app.use(googleRoutes);
 
   return app;
