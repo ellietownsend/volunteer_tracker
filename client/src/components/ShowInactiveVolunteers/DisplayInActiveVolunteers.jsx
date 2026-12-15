@@ -14,9 +14,9 @@ export default function DisplayInactiveVolunteers({ volunteers }){
                     <h2>Emails drafted to:</h2>
 
                    <ul className="inactive-volunteers-list">
-                        {volunteers.map(volunteer => (
-                            <li key={volunteer.email}>
-                                {volunteer.email}
+                        {(Array.isArray(volunteers) ? volunteers : []).map((volunteer, index) => (
+                            <li key={volunteer.to || volunteer.email || index}>
+                                {volunteer.to || volunteer.email || "Draft created"}
                             </li>
                         ))}
                     </ul>

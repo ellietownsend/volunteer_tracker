@@ -97,7 +97,11 @@ const handleDraftEmail = async () => {
   );
 
   if (draftResult.success) {
-    setGeneratedEmails(draftResult.data);
+    setGeneratedEmails(
+      Array.isArray(draftResult.data?.results)
+        ? draftResult.data.results
+        : []
+    );
     setCompleted(true)
   }
 };
