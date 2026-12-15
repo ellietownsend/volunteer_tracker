@@ -48,10 +48,34 @@ export async function googleTokenExist(uuid) {
     return data.connected;
 }
 
+const API_URL = import.meta.env.VITE_API_URL;
+
+export async function authedFetch(path, options = {}) {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error("Not logged in");
+
+  return fetch(`${API_URL}${path}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+      Authorization: `Bearer ${session.access_token}`,
+    },
+  });
+}
 
 
-export async function redirectToGoogleAuth(uuid){
-    window.location.href = `/api/auth/google?uuid=${uuid}`;
+export async function redirectToGoogleAuth(){
+    const res = await authedFetch("/auth/google/start", { method: "POST" });
+    const { url } = await res.json();
+    window.location.href = url;
+
+    const status = await authedFetch("/auth/google/status").then(r => r.json());
+
+    await authedFetch("/draftemails", {
+    method: "POST",
+    body: JSON.stringify({ generatedEmails }),
+    });
 }
 
 

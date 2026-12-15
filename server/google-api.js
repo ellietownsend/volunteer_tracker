@@ -165,6 +165,26 @@ function createMimeMessage({to,subject,greeting,body,closing,}) {
   ].join("\r\n");
 }
 
+/**
+ * @route GET /auth/google
+ * @summary redirect to unauthentification user to google auth
+ * @param {Object} req - Request contains uuid such that we know who started the auth flow
+ * @param {url} res - Redirect to the url created with user credentials and necessary permissions
+ */
+router.post("/auth/google/start", requireAuth, (req, res) => {
+  const state = crypto.randomBytes(32).toString("hex");
+  stateStore.set(state, req.user.id);  
+
+  const url = oauth2Client.generateAuthUrl({
+    access_type: "offline",
+    prompt: "consent",
+    scope: ["https://www.googleapis.com/auth/gmail.compose"],
+    state,
+  });
+
+  res.json({ url });  
+});
+
 
 /**
  * @route GET /auth/google/status
@@ -174,46 +194,16 @@ function createMimeMessage({to,subject,greeting,body,closing,}) {
  * @returns {connected, error} returns connected as true if token is found 
  */
 router.get("/auth/google/status", async (req, res) => {
-  const uuid = req.query.uuid;
-
-  if (!uuid) {
-    return res.status(400).json({
-      connected: false,
-      error: "Missing uuid",
-    });
-  }
   const {found, error} = await refreshTokenExists(uuid);
   if (error) {
     console.error("Failed to check login status:", error);
+    return res.status(500).json({ connected: false, error: "Status check failed" });
   }
   res.json({
     connected: found,
   });
 });
 
-
-/**
- * @route GET /auth/google
- * @summary redirect to unauthentification user to google auth
- * @param {Object} req - Request contains uuid such that we know who started the auth flow
- * @param {url} res - Redirect to the url created with user credentials and necessary permissions
- */
-router.get("/auth/google", (req, res) => {
-  const uuid = req.query.uuid;
-  const state = crypto.randomBytes(32).toString("hex");
-  stateStore.set(state, uuid);
-  
-  const url = oauth2Client.generateAuthUrl({
-    access_type: "offline",
-    prompt: "consent",
-    scope: [
-      "https://www.googleapis.com/auth/gmail.compose",
-    ],
-    state,
-  });
-
-  res.redirect(url);
-});
 
 
 /**
@@ -266,7 +256,8 @@ router.get("/auth/google/callback", async (req, res) => {
  */
   router.post("/draftemails", async (req, res) => {
   try {
-    const { uuid, generatedEmails } = req.body;
+    const { generatedEmails } = req.body;
+    const uuid = req.user.id;
 
     if (!uuid) {
       return res.status(400).json({

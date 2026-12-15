@@ -88,7 +88,7 @@ Each email must contain:
  * @param {Object} res - An object contaiting success, and the generated emails
  * @return {Object} 500 - API error fail to generate emails
  */
-router.post("/generateEmails", async (req, res) => {
+router.post("/generateEmails", requireAuth, async (req, res) => {
   try {
     const response = await client.chat.completions.create({
       model: process.env.AI_MODEL,
