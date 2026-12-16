@@ -13,6 +13,7 @@ const client = new Groq({
   apiKey: process.env.AI_KEY,
 });
 
+const MAX_INPUT_CHARS = 20_000;
 
 const fewShotPrompt = [
   {
@@ -101,6 +102,15 @@ function assertValidEmails(result, volunteerData) {
  * @return {Object} 500 - API error fail to generate emails
  */
 router.post("/generateEmails", requireAuth, async (req, res) => {
+  if (!req.body || Object.keys(req.body).length === 0) {
+    return res.status(400).json({ error: "Volunteer data is required." });
+  }
+
+  const volunteerData = JSON.stringify(req.body);
+  if (volunteerData.length > MAX_INPUT_CHARS) {
+    return res.status(413).json({ error: "Too much volunteer data in one request." });
+  }
+
   try {
     const response = await client.chat.completions.create({
       model: process.env.AI_MODEL,
