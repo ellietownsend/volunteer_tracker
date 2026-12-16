@@ -64,31 +64,35 @@ const messages = [
   {
     role: "system",
     content: `
-You are ${organizationName}'s personal assistant.
+  You are ${organizationName}'s personal assistant.
 
-Write thoughtful, formal, professional emails to inactive volunteers.
+  Write thoughtful, formal, professional emails to inactive volunteers.
 
-Each email must contain:
-- volunteer email
-- subject under 7 words
-- greeting
-- 3 sentence body
-- mention ${organizationMission}
-- encourage returning
-- polite sign-off
-`
-  }
-];
+  Each email must contain:
+  - volunteer email
+  - subject under 7 words
+  - greeting
+  - 3 sentence body
+  - mention ${organizationMission}
+  - encourage returning
+  - polite sign-off
+  `
+    }
+  ];
 
-function assertValidEmails(result, volunteerData) {
-  if (!Array.isArray(result?.emails) || result.emails.length === 0) {
-    throw new Error("Model returned no emails.");
-  }
+function findEmailAddresses(volunteerData) {
+  const matches = volunteerData.matchAll(/"([^"\s@]+@[^"\s@]+)"/g);
+  return [...new Set([...matches].map(([, address]) => address.toLowerCase()))];
+}
 
-  const source = volunteerData.toLowerCase();
-  for (const { to } of result.emails) {
-    if (!to || !source.includes(`"${to.toLowerCase()}"`)) {
-      throw new Error("Model returned a recipient that was not in the request.");
+function sortResults(generated, requested) {
+  const missing = new Set(requested);
+  const emails = [];
+
+  for (const email of generated) {
+    // delete() returns true only the first time a requested address appears.
+    if (missing.delete(String(email?.to).toLowerCase())) {
+      emails.push(email);
     }
   }
 }
@@ -96,10 +100,12 @@ function assertValidEmails(result, volunteerData) {
 
 /**
  * @route POST /generateEmails
- * @summary Use chat completions to create an email for each inactive volunteer
- * @param {Object} req - Request contains uuid such that we know who started the auth flow
- * @param {Object} res - An object contaiting success, and the generated emails
- * @return {Object} 500 - API error fail to generate emails
+ * @summary Draft a re-engagement email for each inactive volunteer. Does not send them.
+ * @param {Object} req.body - Volunteer data, including each volunteer's email address
+ * @return {Object} 200 - { status: "success", data: { emails: [...] } }
+ * @return {Object} 400 - Volunteer data is missing
+ * @return {Object} 413 - Volunteer data is too large
+ * @return {Object} 500 - Email generation failed
  */
 router.post("/generateEmails", requireAuth, async (req, res) => {
   if (!req.body || Object.keys(req.body).length === 0) {
@@ -109,6 +115,11 @@ router.post("/generateEmails", requireAuth, async (req, res) => {
   const volunteerData = JSON.stringify(req.body);
   if (volunteerData.length > MAX_INPUT_CHARS) {
     return res.status(413).json({ error: "Too much volunteer data in one request." });
+  }
+
+  const requested = findEmailAddresses(volunteerData);
+  if (requested.length === 0) {
+    return res.status(400).json({ error: "No volunteer email addresses found." });
   }
 
   try {
@@ -125,11 +136,26 @@ router.post("/generateEmails", requireAuth, async (req, res) => {
       response_format: emailSchema,
     });
 
-    const emails = JSON.parse(
+    const result = JSON.parse(
       response.choices[0].message.content
     );
 
-    assertValidEmails(result, volunteerData);
+    const { emails, failed } = sortResults(result.emails, requested);
+
+
+    if (emails.length === 0) {
+      throw new Error("Model returned no usable emails.");
+    }
+
+    if (failed.length > 0) {
+      console.warn(`Missed ${failed.length} of ${requested.length} volunteers.`);
+      return res.json({
+        status: "partial",
+        data: { emails },
+        error: `Could not generate emails for: ${failed.join(", ")}`,
+        failed,
+      });
+    }
     
     res.json({
       status: "success",
