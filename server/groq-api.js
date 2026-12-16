@@ -2,10 +2,7 @@ import express from "express";
 import Groq from "groq-sdk";
 import dotenv from "dotenv";
 import { emailSchema } from "./schema.js";
-import {
-  organizationMission,
-  organizationName,
-} from "../shared/utils/lib.js";
+import { organizationMission, organizationName, } from "../shared/utils/lib.ts";
 import { requireAuth } from "./auth-middleware.js";
 
 dotenv.config();
@@ -82,6 +79,20 @@ Each email must contain:
   }
 ];
 
+function assertValidEmails(result, volunteerData) {
+  if (!Array.isArray(result?.emails) || result.emails.length === 0) {
+    throw new Error("Model returned no emails.");
+  }
+
+  const source = volunteerData.toLowerCase();
+  for (const { to } of result.emails) {
+    if (!to || !source.includes(`"${to.toLowerCase()}"`)) {
+      throw new Error("Model returned a recipient that was not in the request.");
+    }
+  }
+}
+
+
 /**
  * @route POST /generateEmails
  * @summary Use chat completions to create an email for each inactive volunteer
@@ -107,6 +118,8 @@ router.post("/generateEmails", requireAuth, async (req, res) => {
     const emails = JSON.parse(
       response.choices[0].message.content
     );
+
+    assertValidEmails(result, volunteerData);
     
     res.json({
       status: "success",
