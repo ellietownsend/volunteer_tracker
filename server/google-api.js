@@ -4,8 +4,18 @@ import { google } from "googleapis";
 import supabase from "./supabase-client.js";
 import { requireAuth } from "./auth-middleware.js";
 
+const STATE_TTL_MS = 10 * 60 * 1000;
+const MAX_EMAILS = 100;
+
+// One plain address: no spaces, line breaks, commas or angle brackets.
+const EMAIL_ADDRESS = /^[^\s@,;<>"]+@[^\s@,;<>"]+$/;
+
+// Maps each OAuth state value to the user who started that flow.
 export const stateStore = new Map();
-const failedContactUpdates = new Set();
+
+// Drafts that were created but whose contact date was not saved.
+// Maps "userId:email" to the draft ID, so a retry does not create a second draft.
+const draftsAwaitingDate = new Map();
 
 const router = express.Router();
 
@@ -19,7 +29,8 @@ function createOAuth2Client() {
   );
 }
 
-async function getRefreshToken(uid) {
+// Returns the user's refresh token, or null if they have not connected Google.
+async function findRefreshToken(uid) {
   const { data, error } = await supabase
     .from("tokens")
     .select("refresh_token")
@@ -30,42 +41,21 @@ async function getRefreshToken(uid) {
     throw new Error(`Failed to retrieve Google token: ${error.message}`);
   }
 
-  if (!data?.refresh_token) {
-    throw new Error("No Google refresh token found for this user.");
-  }
-
-  return data.refresh_token;
+  return data?.refresh_token ?? null;
 }
 
-async function refreshTokenExists(uid) {
-  const { data, error } = await supabase
-    .from("tokens")
-    .select("refresh_token")
-    .eq("uid", uid)
-    .maybeSingle();
-
-  if (error) {
-    return { found: false, error: error.message };
-  }
-
-  return { found: Boolean(data?.refresh_token), error: null };
-}
-
-async function storeTokenInDatabase(uid, refreshToken) {
+async function saveRefreshToken(uid, refreshToken) {
   const { error } = await supabase
     .from("tokens")
-    .upsert(
-      { uid, refresh_token: refreshToken },
-      { onConflict: "uid" }
-    );
+    .upsert({ uid, refresh_token: refreshToken }, { onConflict: "uid" });
 
-  return error
-    ? { success: false, error: error.message }
-    : { success: true, error: null };
+  if (error) {
+    throw new Error(`Failed to save Google token: ${error.message}`);
+  }
 }
 
 export async function getGmailClient(uid) {
-  const refreshToken = await getRefreshToken(uid);
+  const refreshToken = await findRefreshToken(uid);
   if (!refreshToken) {
     throw new GoogleNotConnectedError("No Google refresh token found for this user.");
   }
@@ -73,6 +63,7 @@ export async function getGmailClient(uid) {
   const auth = createOAuth2Client();
   auth.setCredentials({ refresh_token: refreshToken });
 
+  // Check the token now, so an expired one fails once instead of once per email.
   try {
     await auth.getAccessToken();
   } catch (error) {
@@ -92,9 +83,9 @@ export async function getGmailClient(uid) {
 router.post("/auth/google/start", requireAuth, (req, res) => {
   const state = crypto.randomBytes(32).toString("hex");
   stateStore.set(state, req.user.id);
+  setTimeout(() => stateStore.delete(state), STATE_TTL_MS).unref();
 
-  const oauth2Client = createOAuth2Client();
-  const url = oauth2Client.generateAuthUrl({
+  const url = createOAuth2Client().generateAuthUrl({
     access_type: "offline",
     prompt: "consent",
     scope: ["https://www.googleapis.com/auth/gmail.compose"],
@@ -109,14 +100,13 @@ router.post("/auth/google/start", requireAuth, (req, res) => {
  * @summary Report whether the user has a saved Google token
  */
 router.get("/auth/google/status", requireAuth, async (req, res) => {
-  const { found, error } = await refreshTokenExists(req.user.id);
-
-  if (error) {
-    console.error("Failed to check login status:", error);
+  try {
+    const refreshToken = await findRefreshToken(req.user.id);
+    return res.json({ connected: Boolean(refreshToken) });
+  } catch (error) {
+    console.error("Failed to check login status:", error.message);
     return res.status(500).json({ connected: false, error: "Status check failed" });
   }
-
-  return res.json({ connected: found });
 });
 
 /**
@@ -135,30 +125,46 @@ router.get(["/auth/google/callback", "/api/auth/google/callback"], async (req, r
   }
 
   const uid = stateStore.get(state);
-  stateStore.delete(state);
+  stateStore.delete(state); // Each state works only once.
 
   try {
-    const oauth2Client = createOAuth2Client();
-    const { tokens } = await oauth2Client.getToken(code);
-
+    const { tokens } = await createOAuth2Client().getToken(code);
     if (!tokens.refresh_token) {
-      return res.status(500).send("Google authentication failed");
+      throw new Error("Google did not return a refresh token.");
     }
 
-    const result = await storeTokenInDatabase(uid, tokens.refresh_token);
-
-    if (!result.success) {
-      console.error("Failed to save refresh token:", result.error);
-      return res.status(500).send("Unable to save Google credentials");
-    }
-
+    await saveRefreshToken(uid, tokens.refresh_token);
     return res.redirect(`${process.env.CLIENT_ORIGIN || "http://localhost:5173"}/dashboard`);
   } catch (error) {
-    console.error("Error occurred while fetching tokens:", error.message);
+    console.error("Google callback failed:", error.message);
     return res.status(500).send("Google authentication failed");
   }
 });
 
+// Email headers are ASCII only, so other characters (like é) must be encoded.
+// Line breaks are removed because they could be used to add extra headers.
+function encodeSubject(subject) {
+  const singleLine = subject.replace(/[\r\n]+/g, " ");
+  return /^[\x20-\x7E]*$/.test(singleLine)
+    ? singleLine
+    : `=?UTF-8?B?${Buffer.from(singleLine).toString("base64")}?=`;
+}
+
+function buildRawMessage({ to, subject, greeting, body, closing }) {
+  const message = [
+    `To: ${to}`,
+    `Subject: ${encodeSubject(subject)}`,
+    "MIME-Version: 1.0",
+    'Content-Type: text/plain; charset="UTF-8"',
+    "Content-Transfer-Encoding: 8bit",
+    "",
+    [greeting || "", "", body, "", closing || ""].join("\r\n"),
+  ].join("\r\n");
+
+  return Buffer.from(message).toString("base64url");
+}
+
+// Returns a description of the problem, or null if the email can be drafted.
 function findProblem(email) {
   const { to, subject, body } = email ?? {};
   const isText = (value) => typeof value === "string" && value.trim() !== "";
@@ -168,27 +174,58 @@ function findProblem(email) {
   return null;
 }
 
-function encodeMessage(rawMessage) {
-  return Buffer.from(rawMessage).toString("base64url");
-}
-
-async function saveVolunteerContactDate(email, contactedAt) {
+async function saveVolunteerContactDate(email) {
   const { data, error } = await supabase
     .from("hours")
-    .update({ last_contacted_at: contactedAt })
+    .update({ last_contacted_at: new Date().toISOString() })
     .eq("email", email)
-    .select("email")
-    .maybeSingle();
+    .select("email");
 
-  if (error) {
-    throw new Error(error.message);
+  if (error) throw new Error(error.message);
+  if (!data?.length) throw new Error("No volunteer found with that email.");
+}
+
+// Drafts one email and returns its result. Never throws, so one failure
+// cannot stop the rest of the batch.
+async function processEmail(gmail, userId, email) {
+  const to = email?.to;
+  const problem = findProblem(email);
+  if (problem) {
+    return { to, success: false, error: problem };
   }
 
-  if (!data) {
-    throw new Error("Volunteer contact date was not saved.");
+  const key = `${userId}:${to.toLowerCase()}`;
+  let draftId = draftsAwaitingDate.get(key);
+
+  // Skip this step if an earlier attempt already made the draft.
+  if (!draftId) {
+    try {
+      const response = await gmail.users.drafts.create({
+        userId: "me",
+        requestBody: { message: { raw: buildRawMessage(email) } },
+      });
+      draftId = response.data.id;
+    } catch (error) {
+      console.error("Gmail draft failed:", error.message);
+      return { to, success: false, error: "Gmail could not create this draft." };
+    }
   }
 
-  return true;
+  try {
+    await saveVolunteerContactDate(to);
+    draftsAwaitingDate.delete(key);
+    return { to, success: true, draftId };
+  } catch (error) {
+    console.error(`Contact date failed for draft ${draftId}:`, error.message);
+    draftsAwaitingDate.set(key, draftId);
+    return {
+      to,
+      success: false,
+      code: "DRAFT_DATE_SAVE_FAILED",
+      draftId,
+      error: "The draft was created, but the volunteer contact date could not be saved.",
+    };
+  }
 }
 
 /**
@@ -262,6 +299,5 @@ router.post("/draftemails", requireAuth, async (req, res) => {
     return res.status(500).json({ error: "Failed to draft emails." });
   }
 });
-
 
 export default router;
