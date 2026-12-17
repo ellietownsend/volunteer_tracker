@@ -72,7 +72,7 @@ export async function getGmailClient(uid) {
 
   const auth = createOAuth2Client();
   auth.setCredentials({ refresh_token: refreshToken });
-  
+
   try {
     await auth.getAccessToken();
   } catch (error) {
@@ -85,6 +85,10 @@ export async function getGmailClient(uid) {
   return google.gmail({ version: "v1", auth });
 }
 
+/**
+ * @route POST /auth/google/start
+ * @summary Start connecting Gmail. Returns the Google consent page URL.
+ */
 router.post("/auth/google/start", requireAuth, (req, res) => {
   const state = crypto.randomBytes(32).toString("hex");
   stateStore.set(state, req.user.id);
@@ -100,6 +104,10 @@ router.post("/auth/google/start", requireAuth, (req, res) => {
   return res.json({ url });
 });
 
+/**
+ * @route GET /auth/google/status
+ * @summary Report whether the user has a saved Google token
+ */
 router.get("/auth/google/status", requireAuth, async (req, res) => {
   const { found, error } = await refreshTokenExists(req.user.id);
 
@@ -111,6 +119,10 @@ router.get("/auth/google/status", requireAuth, async (req, res) => {
   return res.json({ connected: found });
 });
 
+/**
+ * @route GET /auth/google/callback
+ * @summary Google redirects here after consent. Swaps the code for tokens and saves them.
+ */
 router.get(["/auth/google/callback", "/api/auth/google/callback"], async (req, res) => {
   const { code, state } = req.query;
 
@@ -147,6 +159,15 @@ router.get(["/auth/google/callback", "/api/auth/google/callback"], async (req, r
   }
 });
 
+function findProblem(email) {
+  const { to, subject, body } = email ?? {};
+  const isText = (value) => typeof value === "string" && value.trim() !== "";
+
+  if (![to, subject, body].every(isText)) return "Missing to, subject, or body";
+  if (!EMAIL_ADDRESS.test(to)) return "Invalid email address";
+  return null;
+}
+
 function encodeMessage(rawMessage) {
   return Buffer.from(rawMessage).toString("base64url");
 }
@@ -170,124 +191,43 @@ async function saveVolunteerContactDate(email, contactedAt) {
   return true;
 }
 
+/**
+ * @route POST /draftemails
+ * @summary Create a Gmail draft for each email and record the contact date. Does not send.
+ * @param {Object[]} req.body.generatedEmails - Emails with to, subject, greeting, body, closing
+ * @return {Object} 200 - status is "success", or "partial_success" if some drafts failed
+ * @return {Object} 400 - No emails provided
+ * @return {Object} 403 - Google is not connected, or access has expired
+ * @return {Object} 409 - A draft was created but its contact date was not saved
+ * @return {Object} 413 - Too many emails
+ * @return {Object} 500 - No drafts could be created
+ */
 router.post("/draftemails", requireAuth, async (req, res) => {
+  const generatedEmails = req.body?.generatedEmails;
+
+  if (!Array.isArray(generatedEmails) || generatedEmails.length === 0) {
+    return res.status(400).json({ error: "No emails provided" });
+  }
+  if (generatedEmails.length > MAX_EMAILS) {
+    return res.status(413).json({ error: `Send at most ${MAX_EMAILS} emails at a time.` });
+  }
+
   try {
-    console.log("MAKING IT HEREEE")
-    const { generatedEmails } = req.body;
-    console.log("[draft diagnostics] server received generatedEmails:", generatedEmails);
-
-    if (!Array.isArray(generatedEmails) || generatedEmails.length === 0) {
-      return res.status(400).json({ error: "No emails provided" });
-    }
-
     const gmail = await getGmailClient(req.user.id);
+
     const results = [];
-    let contactDateSaveFailed = false;
-
     for (const email of generatedEmails) {
-      const { to, subject, greeting, body, closing } = email;
-      console.log("[draft diagnostics] processing email:", { to, subject, hasBody: Boolean(body) });
-
-      if (!to || !subject || !body) {
-        results.push({
-          to,
-          success: false,
-          error: "Missing to, subject, or body",
-        });
-        continue;
-      }
-
-      const duplicateGuardKey = `${req.user.id}:${to.toLowerCase()}`;
-
-      if (failedContactUpdates.has(duplicateGuardKey)) {
-        results.push({
-          to,
-          success: false,
-          code: "DRAFT_DATE_SAVE_FAILED",
-          error: "Retry blocked to prevent a duplicate draft.",
-        });
-
-        contactDateSaveFailed = true;
-        continue;
-      }
-
-      try {
-
-        const rawMessage = [
-          `To: ${to}`,
-          `Subject: ${subject}`,
-          "MIME-Version: 1.0",
-          'Content-Type: text/plain; charset="UTF-8"',
-          "Content-Transfer-Encoding: 8bit",
-          "",
-          [greeting || "", "", body, "", closing || ""].join("\r\n"),
-        ].join("\r\n");
-
-        // Create Gmail draft
-        const response = await gmail.users.drafts.create({
-          userId: "me",
-          requestBody: {
-            message: {
-              raw: encodeMessage(rawMessage),
-            },
-          },
-        });
-        console.log("[draft diagnostics] Gmail draft created:", { to, draftId: response.data.id });
-
-        // Save contact date only once, after draft creation
-        try {
-          await saveVolunteerContactDate(
-            to,
-            new Date().toISOString()
-          );
-
-          results.push({
-            to,
-            success: true,
-            draftId: response.data.id,
-          });
-        } catch (error) {
-          console.error(
-            `Draft created but contact date failed for ${to}:`,
-            error
-          );
-
-          failedContactUpdates.add(duplicateGuardKey);
-          contactDateSaveFailed = true;
-
-          results.push({
-            to,
-            success: false,
-            code: "DRAFT_DATE_SAVE_FAILED",
-            draftId: response.data.id,
-            error:
-              "The draft was created, but the volunteer contact date could not be saved.",
-          });
-        }
-      } catch (error) {
-        console.error(`Failed to process volunteer ${to}:`, error);
-
-        results.push({
-          to,
-          success: false,
-          error: error.message,
-        });
-      }
+      results.push(await processEmail(gmail, req.user.id, email));
     }
 
-    const successful = results.filter(
-      (result) => result.success
-    ).length;
-
+    const successful = results.filter((result) => result.success).length;
     const summary = {
       total: results.length,
       successful,
       failed: results.length - successful,
     };
-    console.log("[draft diagnostics] final draft results:", results);
-    console.log("[draft diagnostics] final draft summary:", summary);
 
-    if (contactDateSaveFailed) {
+    if (results.some((result) => result.code === "DRAFT_DATE_SAVE_FAILED")) {
       return res.status(409).json({
         code: "DRAFT_DATE_SAVE_FAILED",
         status: "partial_success",
@@ -296,17 +236,30 @@ router.post("/draftemails", requireAuth, async (req, res) => {
       });
     }
 
+    if (successful === 0) {
+      return res.status(500).json({
+        status: "failed",
+        error: "No drafts could be created.",
+        summary,
+        results,
+      });
+    }
+
     return res.json({
-      status: "success",
+      status: summary.failed > 0 ? "partial_success" : "success",
       summary,
       results,
     });
   } catch (error) {
-    console.error("Draft email process failed:", error);
+    if (error instanceof GoogleNotConnectedError) {
+      return res.status(403).json({
+        code: "GOOGLE_NOT_CONNECTED",
+        error: "Please connect your Google account again.",
+      });
+    }
 
-    return res.status(500).json({
-      error: error.message || "Failed to draft emails.",
-    });
+    console.error("Draft email process failed:", error.message);
+    return res.status(500).json({ error: "Failed to draft emails." });
   }
 });
 
