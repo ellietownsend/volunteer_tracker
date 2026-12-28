@@ -7,12 +7,11 @@ import { useAuth } from "../../context/AuthContext";
 
 function SignIn() {
   const { signInUser } = useAuth();
-  const navigate = useNavigate();
   const [linkSuccessfullySent, setlinkSuccessfullySent] = useState(false);
 
 
   const [error, submitAction, isPending] = useActionState(
-    async (previousSignInData, newSignInData) => {
+    async (_, newSignInData) => {
       const email =  newSignInData.get('email');
     
       const {
@@ -20,8 +19,10 @@ function SignIn() {
         data,
         error: signInError
       } = await signInUser(email);
+      console.log(error)
 
       if(signInError){
+        setlinkSuccessfullySent(false);
         return new Error(signInError);
       }
 
