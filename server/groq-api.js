@@ -95,6 +95,9 @@ function sortResults(generated, requested) {
       emails.push(email);
     }
   }
+  const failed = [...missing];
+
+  return { emails, failed };
 }
 
 
@@ -159,7 +162,7 @@ router.post("/generateEmails", requireAuth, async (req, res) => {
     
     res.json({
       status: "success",
-      data: emails,
+      data: { emails },
     });
   } catch (err) {
     console.error(err);
