@@ -75,7 +75,7 @@ export const AuthContextProvider =  ({ children }) => {
         } catch (error) {
             return {
                 success: false,
-                error: "An unexpected error occurred.",
+                error: error.message,
             };
         }
     };
