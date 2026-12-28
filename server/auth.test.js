@@ -5,6 +5,7 @@ import request from "supertest";
 // Fakes. vi.hoisted runs before the vi.mock calls below, which run before
 // any imports, so the mocked modules can use these objects.
 // ---------------------------------------------------------------------------
+
 const fakes = vi.hoisted(() => {
   // Pretend database: uid -> refresh token
   const tokensTable = new Map();
@@ -24,6 +25,7 @@ const fakes = vi.hoisted(() => {
 
   // Records which uid every "tokens" query asked for
   const eqCalls = [];
+  const volunteerTable = new Map();
   const upsert = vi.fn(async (row) => {
     tokensTable.set(row.uid, row.refresh_token);
     return { error: null };
@@ -31,20 +33,47 @@ const fakes = vi.hoisted(() => {
 
   const supabase = {
     auth: { getUser },
-    from: () => ({
-      upsert,
-      select: () => ({
-        eq: (col, value) => {
-          eqCalls.push(value);
-          return {
-            maybeSingle: async () => {
-              const token = tokensTable.get(value);
-              return { data: token ? { refresh_token: token } : null, error: null };
-            },
-          };
-        },
-      }),
-    }),
+    from: (table) => {
+      if (table === "volunteer") {
+        return {
+          select: () => ({
+            eq: (_col, email) => ({
+              maybeSingle: async () => ({
+                data: volunteerTable.has(email)
+                  ? { email, last_contacted_at: volunteerTable.get(email) }
+                  : null,
+                error: null,
+              }),
+            }),
+          }),
+          update: (row) => ({
+            eq: (_col, email) => ({
+              select: () => ({
+                maybeSingle: async () => {
+                  volunteerTable.set(email, row.last_contacted_at);
+                  return { data: { email }, error: null };
+                },
+              }),
+            }),
+          }),
+        };
+      }
+
+      return {
+        upsert,
+        select: () => ({
+          eq: (col, value) => {
+            eqCalls.push(value);
+            return {
+              maybeSingle: async () => {
+                const token = tokensTable.get(value);
+                return { data: token ? { refresh_token: token } : null, error: null };
+              },
+            };
+          },
+        }),
+      };
+    },
   };
 
   // Pretend Google: records which refresh token each Gmail client was built with
@@ -66,7 +95,7 @@ const fakes = vi.hoisted(() => {
     gmail: () => ({ users: { drafts: { create: draftsCreate } } }),
   };
 
-  return { tokensTable, getUser, eqCalls, upsert, supabase, google, credentialsUsed, draftsCreate };
+  return { tokensTable, volunteerTable, getUser, eqCalls, upsert, supabase, google, credentialsUsed, draftsCreate };
 });
 
 vi.mock("./supabase-client.js", () => ({ default: fakes.supabase }));
@@ -74,7 +103,7 @@ vi.mock("googleapis", () => ({ google: fakes.google }));
 
 const { requireAuth } = await import("./auth-middleware.js");
 const { createApp } = await import("./app.js");
-const { stateStore } = await import("./google-api.js");
+const { stateStore, canVolunteerBeContacted } = await import("./google-api.js");
 
 const app = createApp();
 const sampleEmail = { to: "vol@example.com", subject: "Hi", greeting: "Dear Vol,", body: "Thanks.", closing: "Best" };
@@ -223,7 +252,7 @@ describe("OAuth flow", () => {
     expect(stateStore.get(state)).toBe("alice-id");
 
     // Step 2: Google redirects back (no Authorization header, like a real browser)
-    const cb = await request(app).get(`/auth/google/callback?code=abc&state=${state}`);
+    const cb = await request(app).get(`/api/auth/google/callback?code=abc&state=${state}`);
 
     expect(cb.status).toBe(302);
     expect(fakes.upsert).toHaveBeenCalledWith(
