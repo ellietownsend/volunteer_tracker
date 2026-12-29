@@ -39,7 +39,6 @@ function VolunteerHoursChart(){
         .from("volunteer")
         .select("*")
         .order('timespentvolunteering', {ascending: false })
-        .limit(5)
       if(error){
         console.error("Supabase Error:", error.message);
         return;

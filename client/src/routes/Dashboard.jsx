@@ -1,8 +1,4 @@
-<<<<<<< Updated upstream
-//import VolunteerList from "../components/VolunteerList/Demo/VolunteerList.demo.tsx";
-=======
-import VolunteerList from "../components/VolunteerList/Demo/VolunteerList.demo.tsx";
->>>>>>> Stashed changes
+import VolunteerList from "../components/VolunteerList/VolunteerList.tsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import ShowInactiveVolunteers from "../components/ShowInactiveVolunteers/ShowInactiveVolunteers.tsx";
 import "../styles/Dashboard.css";
