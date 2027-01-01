@@ -1,19 +1,19 @@
 import { useState, type MouseEvent } from "react";
 import {
-  Bookmark,
-  Calendar,
   ChevronLeft,
-  CircleDollarSign,
-  FileText,
+  ChartSpline,
+  CalendarDays,
   LayoutGrid,
   LibraryBig,
   LogOut,
-  MessagesSquare,
-  PieChart,
+  ClockX,
+  FileTextSparkles,
   Settings,
-  Users,
+  Hourglass,
   type LucideIcon,
 } from "lucide-react";
+import { organizationName } from "../../../../../shared/utils/lib";
+import { logout } from "../../../services/logout";
 
 export interface NavItem {
   label: string;
@@ -32,18 +32,17 @@ const defaultSections: NavSection[] = [
     title: "General",
     items: [
       { label: "Dashboard", href: "/", icon: LayoutGrid },
-      { label: "Volunteer Information", href: "/schedule", icon: Calendar },
-      { label: "Inactive Volunteers", href: "/patients", icon: Users },
-      { label: "Volunteer Hours", href: "/reports", icon: PieChart },
-      { label: "Statitics & Reports", href: "/education", icon: LibraryBig },
+      { label: "Volunteer Information", href: "/schedule", icon: LibraryBig },
+      { label: "Inactive Volunteers", href: "/patients", icon: ClockX },
+      { label: "Volunteer Hours", href: "/reports", icon: Hourglass },
+      { label: "Statitics & Reports", href: "/education", icon: ChartSpline },
+      { label: "Summary", href: "/education", icon: FileTextSparkles },
+      { label: "Daily Calender", href: "/education", icon: CalendarDays },
     ],
   },
   {
     title: "Tools",
     items: [
-      { label: "Chats & calls", href: "/chats", icon: MessagesSquare },
-      { label: "Billing", href: "/billing", icon: CircleDollarSign },
-      { label: "Documents base", href: "/documents", icon: FileText },
       { label: "Settings", href: "/settings", icon: Settings },
     ],
   },
@@ -56,7 +55,6 @@ export interface SidebarProps {
   activeHref?: string;
   /** Pass your router's navigate function. Without it, items are plain links. */
   onNavigate?: (href: string) => void;
-  onLogout?: () => void;
   defaultCollapsed?: boolean;
   className?: string;
 }
@@ -66,11 +64,10 @@ const rowBase =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#ECB9DA]";
 
 export default function Sidebar({
-  brand = "acme",
+  brand = organizationName,
   sections = defaultSections,
   activeHref = "/",
   onNavigate,
-  onLogout,
   defaultCollapsed = false,
   className = "",
 }: SidebarProps) {
@@ -84,7 +81,7 @@ export default function Sidebar({
   };
 
   const labelClass = collapsed ? "sr-only" : "whitespace-nowrap";
-
+  
   return (
     <aside
       className={`relative h-full shrink-0 rounded-[20px] bg-[#111111] text-[#F5F1E6] transition-[width] duration-300 ${
@@ -161,7 +158,7 @@ export default function Sidebar({
 
         <button
           type="button"
-          onClick={onLogout}
+          onClick={logout}
           title={collapsed ? "Log out" : undefined}
           className={`${rowBase} mt-[30px] shrink-0 hover:text-[#ECB9DA]`}
         >

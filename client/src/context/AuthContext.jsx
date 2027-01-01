@@ -80,16 +80,16 @@ export const AuthContextProvider =  ({ children }) => {
         }
     };
 
-    const signOutUser = async () => {
+    const logOutUser = async () => {
         try {
-            const { error } = await supabase.auth.signOut();
+            const { error } = await supabase.auth.logOut();
             if (error) {
-                console.error('Supabase sign-out error:', error.message);
+                console.error('Supabase log-out error:', error.message);
                 return { success: false, error: error.message };
             }
             return { success: true };
         } catch (error) {
-            console.error('Unexpected error during sign-out:', error.message);
+            console.error('Unexpected error during log-out:', error.message);
             return { success: false, error: 'An unexpected error occurred during sign out.' };
     }
   }
@@ -99,7 +99,7 @@ export const AuthContextProvider =  ({ children }) => {
     value={{
         session,
         signInUser, 
-        signOutUser,
+        logOutUser,
     }}
 >
       {children}
