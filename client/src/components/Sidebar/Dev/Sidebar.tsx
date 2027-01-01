@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { organizationName } from "../../../../../shared/utils/lib";
 import { logout } from "../../../services/logout";
+import { useAuth } from "../../../context/AuthContext";
 
 export interface NavItem {
   label: string;
@@ -49,7 +50,6 @@ const defaultSections: NavSection[] = [
 ];
 
 export interface SidebarProps {
-  brand?: string;
   sections?: NavSection[];
   /** href of the current page; the matching item is highlighted. */
   activeHref?: string;
@@ -64,7 +64,6 @@ const rowBase =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#ECB9DA]";
 
 export default function Sidebar({
-  brand = organizationName,
   sections = defaultSections,
   activeHref = "/",
   onNavigate,
@@ -81,6 +80,7 @@ export default function Sidebar({
   };
 
   const labelClass = collapsed ? "sr-only" : "whitespace-nowrap";
+  const {session} = useAuth();
   
   return (
     <aside
@@ -112,8 +112,20 @@ export default function Sidebar({
 
       <div className="flex h-full flex-col overflow-y-auto overflow-x-hidden rounded-[20px] px-[30px] pb-8 pt-8">
         <div className="mb-10 shrink-0 text-center text-[40px] font-medium leading-[54px] tracking-tight">
-          {collapsed ? brand.charAt(0) : brand}
+          {collapsed ? '' : organizationName}
         </div>
+
+         {!collapsed && (
+            <div className="logged-in-user mt-2 text-sm text-[#9A978F]">
+            Logged in with:{" "}
+            <strong
+                className="block truncate font-medium text-[#F5F1E6]"
+                title={session?.user?.email ?? undefined}
+            >
+                {session?.user?.email || "User"}
+            </strong>
+            </div>
+        )}
 
         <nav aria-label="Main" className="flex flex-col gap-10">
           {sections.map((section) => (
