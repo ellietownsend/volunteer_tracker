@@ -36,16 +36,14 @@ const defaultSections: NavSection[] = [
       { label: "Volunteer Information", href: "/schedule", icon: LibraryBig },
       { label: "Inactive Volunteers", href: "/patients", icon: ClockX },
       { label: "Volunteer Hours", href: "/reports", icon: Hourglass },
-      { label: "Statitics & Reports", href: "/education", icon: ChartSpline },
+      { label: "Statistics & Reports", href: "/education", icon: ChartSpline },
       { label: "Summary", href: "/education", icon: FileTextSparkles },
-      { label: "Daily Calender", href: "/education", icon: CalendarDays },
+      { label: "Daily Calendar", href: "/education", icon: CalendarDays },
     ],
   },
   {
     title: "Tools",
-    items: [
-      { label: "Settings", href: "/settings", icon: Settings },
-    ],
+    items: [{ label: "Settings", href: "/settings", icon: Settings }],
   },
 ];
 
@@ -59,9 +57,15 @@ export interface SidebarProps {
   className?: string;
 }
 
+const focusRing =
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0f766e]";
+
 const rowBase =
-  "flex h-[50px] w-full items-center rounded-md text-base transition-colors " +
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#ECB9DA]";
+  "relative flex h-11 w-full cursor-pointer items-center rounded-xl text-[.9rem] font-semibold " +
+  `transition-colors focus-visible:-outline-offset-2 ${focusRing}`;
+
+const rowIdle = "text-[var(--dark)] hover:bg-[#ecfdfb] hover:text-[#0f766e]";
+const rowActive = "bg-[#ecfdfb] text-[#0f766e]";
 
 export default function Sidebar({
   sections = defaultSections,
@@ -71,6 +75,7 @@ export default function Sidebar({
   className = "",
 }: SidebarProps) {
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
+  const { session } = useAuth();
 
   const handleClick = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
     // Let the browser handle open-in-new-tab and similar clicks.
@@ -79,86 +84,98 @@ export default function Sidebar({
     onNavigate(href);
   };
 
+  const rowLayout = collapsed ? "justify-center" : "gap-3 px-3";
   const labelClass = collapsed ? "sr-only" : "whitespace-nowrap";
-  const {session} = useAuth();
-  
+
   return (
     <aside
-      className={`relative h-full shrink-0 rounded-[20px] bg-[#111111] text-[#F5F1E6] transition-[width] duration-300 ${
-        collapsed ? "w-[84px]" : "w-[262px]"
+      className={`relative h-full shrink-0 rounded-2xl border border-solid border-[#e5e7eb] bg-white text-[var(--dark)] transition-[width] duration-300 [font-family:Inter,'Segoe_UI',sans-serif] ${
+        collapsed ? "w-21" : "w-65.5"
       } ${className}`}
     >
       {/* Bump on the right edge that holds the collapse button */}
       <svg
         aria-hidden="true"
-        viewBox="0 0 16 45.25"
-        className="pointer-events-none absolute left-full top-[37px] -ml-px h-[45.25px] w-4 fill-[#111111]"
+        viewBox="0 0 17 45.25"
+        className="pointer-events-none absolute left-full top-[37px] h-[45.25px] w-[17px] overflow-visible"
       >
-        <path d="M0 0A8 8 0 0 0 5.33 7.54A16 16 0 0 1 5.33 37.71A8 8 0 0 0 0 45.25Z" />
+        <path
+          fill="white"
+          d="M0 0H.5A8 8 0 0 0 5.83 7.54A16 16 0 0 1 5.83 37.71A8 8 0 0 0 .5 45.25H0Z"
+        />
+        <path
+          fill="none"
+          stroke="#e5e7eb"
+          d="M.5 0A8 8 0 0 0 5.83 7.54A16 16 0 0 1 5.83 37.71A8 8 0 0 0 .5 45.25"
+        />
       </svg>
       <button
         type="button"
         onClick={() => setCollapsed((value) => !value)}
         aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         aria-expanded={!collapsed}
-        className="absolute -right-[11px] top-[48.5px] z-10 flex h-[22px] w-[22px] items-center justify-center rounded-full bg-[#ECB9DA] text-[#111111] transition-colors hover:bg-[#F5D0E8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ECB9DA]"
+        className={`absolute -right-[11.5px] top-[48.5px] z-10 flex h-[22px] w-[22px] cursor-pointer items-center justify-center rounded-full bg-[#61ccc3] text-white transition-colors hover:bg-[#0f766e] focus-visible:outline-offset-2 ${focusRing}`}
       >
         <ChevronLeft
           size={14}
-          strokeWidth={2}
+          strokeWidth={2.5}
           className={`transition-transform duration-300 ${collapsed ? "rotate-180" : ""}`}
         />
       </button>
 
-      <div className="flex h-full flex-col overflow-y-auto overflow-x-hidden rounded-[20px] px-[30px] pb-8 pt-8">
-        <div className="mb-10 shrink-0 text-center text-[40px] font-medium leading-[54px] tracking-tight">
-          {collapsed ? '' : organizationName}
+      <div className="flex h-full flex-col overflow-y-auto overflow-x-hidden rounded-2xl px-4 py-8">
+        {/* min-h keeps the nav clear of the button when collapsed */}
+        <div className="mb-8 min-h-[60px] shrink-0 px-3">
+          {!collapsed && (
+            <>
+              <div className="text-2xl font-bold leading-tight text-[var(--dark)]">
+                {organizationName}
+              </div>
+              <div className="logged-in-user mt-2 text-[.82rem] text-[var(--gray)]">
+                Logged in with:{" "}
+                <strong
+                  className="block truncate font-semibold text-[var(--dark)]"
+                  title={session?.user?.email ?? undefined}
+                >
+                  {session?.user?.email || "User"}
+                </strong>
+              </div>
+            </>
+          )}
         </div>
 
-         {!collapsed && (
-            <div className="logged-in-user mt-2 text-sm text-[#9A978F]">
-            Logged in with:{" "}
-            <strong
-                className="block truncate font-medium text-[#F5F1E6]"
-                title={session?.user?.email ?? undefined}
-            >
-                {session?.user?.email || "User"}
-            </strong>
-            </div>
-        )}
-
-        <nav aria-label="Main" className="flex flex-col gap-10">
+        <nav aria-label="Main" className="flex flex-col gap-6">
           {sections.map((section) => (
             <div key={section.title}>
               <h2
-                className={`mb-3 text-base font-normal text-[#9A978F] ${collapsed ? "sr-only" : ""}`}
+                className={
+                  collapsed
+                    ? "sr-only"
+                    : "mb-2 px-3 text-[.82rem] font-semibold text-[var(--gray)]"
+                }
               >
                 {section.title}
               </h2>
-              <ul>
+              <ul className="flex flex-col gap-1">
                 {section.items.map(({ label, href, icon: Icon }) => {
                   const active = href === activeHref;
                   return (
-                    <li key={href}>
+                    <li key={label}>
                       <a
                         href={href}
                         onClick={(event) => handleClick(event, href)}
                         aria-current={active ? "page" : undefined}
                         title={collapsed ? label : undefined}
-                        className={`${rowBase} ${active ? "text-[#ECB9DA]" : "hover:text-[#ECB9DA]"}`}
+                        className={`${rowBase} ${rowLayout} ${active ? rowActive : rowIdle}`}
                       >
                         {active && (
                           <span
                             aria-hidden="true"
-                            className={`h-7 w-0.5 shrink-0 bg-[#ECB9DA]/60 ${
-                              collapsed ? "-ml-3 mr-2.5" : "mr-3"
-                            }`}
+                            className="absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-full bg-[#61ccc3]"
                           />
                         )}
-                        <Icon size={24} strokeWidth={1.5} className="shrink-0" />
-                        <span className={collapsed ? labelClass : `ml-[22px] ${labelClass}`}>
-                          {label}
-                        </span>
+                        <Icon size={22} strokeWidth={1.75} className="shrink-0" />
+                        <span className={labelClass}>{label}</span>
                       </a>
                     </li>
                   );
@@ -168,15 +185,17 @@ export default function Sidebar({
           ))}
         </nav>
 
-        <button
-          type="button"
-          onClick={logout}
-          title={collapsed ? "Log out" : undefined}
-          className={`${rowBase} mt-[30px] shrink-0 hover:text-[#ECB9DA]`}
-        >
-          <LogOut size={24} strokeWidth={1.5} className="shrink-0" />
-          <span className={collapsed ? labelClass : `ml-[22px] ${labelClass}`}>Log out</span>
-        </button>
+        <div className="mt-6 shrink-0 border-t border-solid border-[#e5e7eb] pt-4">
+          <button
+            type="button"
+            onClick={logout}
+            title={collapsed ? "Log out" : undefined}
+            className={`${rowBase} ${rowLayout} ${rowIdle}`}
+          >
+            <LogOut size={22} strokeWidth={1.75} className="shrink-0" />
+            <span className={labelClass}>Log out</span>
+          </button>
+        </div>
       </div>
     </aside>
   );
